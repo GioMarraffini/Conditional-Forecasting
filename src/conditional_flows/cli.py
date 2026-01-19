@@ -7,6 +7,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from conditional_flows.data import calculate_returns, create_sequences, download_financial_data
 from conditional_flows.evaluation import analyze_predictive_power, evaluate_predictions
+from conditional_flows.experiment import Experiment
 from conditional_flows.models import ConditionalFinancialFlow
 from conditional_flows.training import Trainer
 from conditional_flows.visualization import plot_results
@@ -36,14 +37,41 @@ def main():
         "--batch-size", type=int, default=64, help="Batch size (default: 64)"
     )
     parser.add_argument(
+        "--patience", type=int, default=30, help="Early stopping patience (default: 30)"
+    )
+    parser.add_argument(
+        "--output-dir", type=str, default="outputs", help="Output directory (default: outputs)"
+    )
+    parser.add_argument(
         "--no-plot", action="store_true", help="Disable plotting"
     )
 
     args = parser.parse_args()
 
+    # Build config dict
+    config = {
+        "ticker": args.ticker,
+        "period": args.period,
+        "lookback": args.lookback,
+        "epochs": args.epochs,
+        "lr": args.lr,
+        "batch_size": args.batch_size,
+        "early_stopping_patience": args.patience,
+        "hidden_features": [64, 64],
+        "num_transforms": 5,
+    }
+
+    # Create experiment
+    exp = Experiment(
+        name=f"{args.ticker.lower()}_flow",
+        output_dir=args.output_dir,
+        config=config,
+    )
+
     print("=" * 60)
     print("   Conditional Flow for Financial Time Series")
     print("=" * 60)
+    print(f"   Experiment: {exp.dir}")
 
     # Load data
     print(f"\nLoading {args.ticker} data...")
@@ -68,7 +96,15 @@ def main():
     print(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
 
     trainer = Trainer(model, lr=args.lr)
-    history = trainer.train(train_loader, test_loader, epochs=args.epochs)
+    history = trainer.train(
+        train_loader,
+        test_loader,
+        epochs=args.epochs,
+        early_stopping_patience=args.patience,
+    )
+
+    # Save history
+    exp.save_history(history)
 
     # Evaluate
     print("\nEvaluating...")
@@ -77,6 +113,9 @@ def main():
         model, targets[n_train:], contexts[n_train:], device=device
     )
     analysis = analyze_predictive_power(predictions)
+
+    # Save metrics
+    exp.save_metrics(analysis)
 
     print(f"Correlation: {analysis['correlation']:.4f}")
     print(f"Direction accuracy: {analysis['direction_accuracy']*100:.1f}%")
@@ -90,10 +129,13 @@ def main():
             predictions=predictions,
             analysis=analysis,
             ticker=args.ticker,
-            save_path=f"results_{args.ticker.lower()}.png",
+            save_path=str(exp.get_figure_path("results.png")),
         )
 
-    print("\nDone!")
+    # Save model
+    exp.save_model(model, "model.pt")
+
+    print(f"\nAll outputs saved to: {exp.dir}")
 
 
 if __name__ == "__main__":

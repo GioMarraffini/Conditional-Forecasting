@@ -4,6 +4,7 @@ from conditional_flows.data import download_financial_data, calculate_returns, c
 from conditional_flows.models import ConditionalFinancialFlow
 from conditional_flows.training import Trainer
 from conditional_flows.evaluation import evaluate_predictions, analyze_predictive_power
+from conditional_flows.experiment import Experiment, load_experiment
 
 __version__ = "0.1.0"
 
@@ -15,4 +16,6 @@ __all__ = [
     "Trainer",
     "evaluate_predictions",
     "analyze_predictive_power",
+    "Experiment",
+    "load_experiment",
 ]
