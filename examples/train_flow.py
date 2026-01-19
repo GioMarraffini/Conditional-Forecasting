@@ -7,6 +7,8 @@ This script demonstrates how to use the conditional_flows package to:
 2. Train a conditional normalizing flow
 3. Evaluate predictive power
 4. Visualize results
+
+All outputs are saved to a timestamped experiment directory.
 """
 
 import torch
@@ -14,12 +16,13 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from conditional_flows import (
     ConditionalFinancialFlow,
+    Experiment,
     Trainer,
+    analyze_predictive_power,
     calculate_returns,
     create_sequences,
     download_financial_data,
     evaluate_predictions,
-    analyze_predictive_power,
 )
 from conditional_flows.visualization import plot_results
 
@@ -33,11 +36,22 @@ def main():
         "epochs": 200,
         "batch_size": 64,
         "lr": 1e-3,
+        "hidden_features": [64, 64],
+        "num_transforms": 5,
+        "early_stopping_patience": 30,
     }
+
+    # Create experiment for organized outputs
+    exp = Experiment(
+        name=f"{config['ticker'].lower()}_flow",
+        output_dir="outputs",
+        config=config,
+    )
 
     print("=" * 50)
     print("  Conditional Flow Training Example")
     print("=" * 50)
+    print(f"  Experiment: {exp.dir}")
 
     # 1. Load and prepare data
     print(f"\n[1/5] Loading {config['ticker']} data...")
@@ -67,8 +81,8 @@ def main():
     print("\n[3/5] Creating model...")
     model = ConditionalFinancialFlow(
         context_features=config["lookback"],
-        hidden_features=[64, 64],
-        num_transforms=5,
+        hidden_features=config["hidden_features"],
+        num_transforms=config["num_transforms"],
     )
     print(f"      Parameters: {sum(p.numel() for p in model.parameters()):,}")
 
@@ -79,7 +93,11 @@ def main():
         train_loader,
         val_loader=test_loader,
         epochs=config["epochs"],
+        early_stopping_patience=config["early_stopping_patience"],
     )
+
+    # Save training history
+    exp.save_history(history)
 
     # 5. Evaluate
     print("\n[5/5] Evaluating...")
@@ -91,6 +109,9 @@ def main():
         device=device,
     )
     analysis = analyze_predictive_power(predictions)
+
+    # Save metrics
+    exp.save_metrics(analysis)
 
     print(f"\n{'='*50}")
     print("  Results")
@@ -116,8 +137,15 @@ def main():
         predictions=predictions,
         analysis=analysis,
         ticker=config["ticker"],
-        save_path=f"results_{config['ticker'].lower()}.png",
+        save_path=str(exp.get_figure_path("results.png")),
     )
+
+    # Save model checkpoint
+    exp.save_model(model, "model.pt")
+
+    print(f"\n{'='*50}")
+    print(f"  All outputs saved to: {exp.dir}")
+    print("=" * 50)
 
 
 if __name__ == "__main__":
