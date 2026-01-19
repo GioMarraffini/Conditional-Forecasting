@@ -49,6 +49,7 @@ def main():
     args = parser.parse_args()
 
     # Build config dict
+    # NOTE: Small models to avoid overfitting with limited data
     config = {
         "ticker": args.ticker,
         "period": args.period,
@@ -57,8 +58,8 @@ def main():
         "lr": args.lr,
         "batch_size": args.batch_size,
         "early_stopping_patience": args.patience,
-        "hidden_features": [64, 64],
-        "num_transforms": 5,
+        "hidden_features": [16],  # Small model
+        "num_transforms": 2,
     }
 
     # Create experiment

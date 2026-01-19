@@ -29,16 +29,17 @@ from conditional_flows.visualization import plot_results
 
 def main():
     # Configuration
+    # NOTE: With ~1000 training samples, use SMALL models to avoid overfitting
     config = {
         "ticker": "GLD",  # Try: "SPY", "AAPL", "BTC-USD"
         "period": "5y",
         "lookback": 3,
         "epochs": 200,
         "batch_size": 64,
-        "lr": 1e-3,
-        "hidden_features": [64, 64],
-        "num_transforms": 5,
-        "early_stopping_patience": 30,
+        "lr": 5e-3,
+        "hidden_features": [16],  # Small! ~600 params total
+        "num_transforms": 2,      # Fewer transforms
+        "early_stopping_patience": 20,
     }
 
     # Create experiment for organized outputs
